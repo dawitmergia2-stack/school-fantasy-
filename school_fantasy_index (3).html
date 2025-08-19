@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>School Fantasy Football — Squad Builder (Firebase optional)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root{--gold:#ffdd00;--bg1:#1a2a6c;--bg2:#2a5298}
+    *{box-sizing:border-box;font-family:Segoe UI, Tahoma, Geneva, Verdana, sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#fff;padding:18px}
+    .container{max-width:1100px;margin:0 auto}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .logo{display:flex;align-items:center;gap:12px}
+    .logo-icon{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;color:var(--bg1);font-size:26px}
+    h1{font-size:22px;margin:0;background:linear-gradient(90deg,var(--gold),#ffcc00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .user{display:flex;gap:12px;align-items:center}
+    .user img{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold)}
+    .content{display:grid;grid-template-columns:320px 1fr;gap:18px}
+    .card{background:rgba(255,255,255,0.06);padding:14px;border-radius:12px}
+    .sidebar ul{list-style:none;padding:0;margin:0}
+    .sidebar li{padding:10px;border-radius:8px;margin-bottom:6px;cursor:pointer}
+    .sidebar li.active{background:rgba(255,255,255,0.06)}
+    .pitch{background:linear-gradient(135deg,#2a6d3b,#1f8c49);height:420px;border-radius:12px;padding:8px;position:relative;overflow:hidden}
+    .player-dot{position:absolute;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--bg1),var(--bg2));border:3px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
+    .player-dot .pos{font-size:11px;color:var(--gold)}
+    .badge{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+    .badge.c{background:var(--gold);color:var(--bg1)}
+    .badge.v{background:#00aaff;color:#fff}
+    .player-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.15);margin-bottom:8px}
+    .btn{background:linear-gradient(90deg,var(--gold),#ffcc00);color:var(--bg1);border:none;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:700}
+    .btn-outline{background:transparent;border:2px solid var(--gold);color:var(--gold)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .chip{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.06);cursor:pointer}
+    .chip.used{opacity:0.5}
+    .bottom{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+    @media(max-width:880px){.content{grid-template-columns:1fr}.sidebar{order:2}}
+    .muted{opacity:0.8;font-size:13px}
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo"><div class="logo-icon">⚽</div><h1>School Fantasy Football</h1></div>
+    <div class="user"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='40' r='30' fill='%231a2a6c'/%3E%3Ccircle cx='50' cy='100' r='40' fill='%23ffcc00'/%3E%3C/svg%3E" alt="user"><div><div id="user-email">Not logged in</div><div style="font-size:12px;color:var(--gold)" id="budget-remaining">Budget: 60.0M</div></div></div>
+  </header>
+
+  <div class="content">
+    <aside class="sidebar card">
+      <h3 style="margin-top:0">Menu</h3>
+      <ul>
+        <li class="active">My Team</li>
+        <li id="nav-leagues">Leagues</li>
+        <li id="nav-transfers">Transfers</li>
+        <li>Fixtures</li>
+        <li>Help</li>
+      </ul>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:12px 0">
+      <div>
+        <strong>Auth</strong>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-direction:column">
+          <input id="email-input" placeholder="you@school.edu" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff">
+          <input id="password-input" placeholder="password (min 6)" type="password" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff">
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="signup-btn">Sign up</button>
+            <button class="btn btn-outline" id="login-btn">Sign in</button>
+          </div>
+        </div>
+        <small style="opacity:0.8">(Firebase Auth optional — you can pick players locally without signing in)</small>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:12px 0">
+      <div>
+        <strong>Chips</strong>
+        <div class="controls">
+          <div class="chip" id="chip-triple">Triple Captain</div>
+          <div class="chip" id="chip-bench">Bench Boost</div>
+          <div class="chip" id="chip-freehit">Free Hit</div>
+          <div class="chip" id="chip-wildcard">Wildcard</div>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:12px 0">
+      <div>
+        <strong>Rules</strong>
+        <p class="muted">Pick 8 players (6 starters + 2 bench). No goalkeeper. Total budget: <strong>60M</strong>.</p>
+      </div>
+    </aside>
+
+    <main class="card">
+      <div id="page-myteam">
+        <h2 style="margin-top:0">Build your squad</h2>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <div style="font-weight:700">Selected: <span id="selected-count">0</span>/8</div>
+          <div style="font-weight:700">Starters: <span id="starters-count">0</span>/6</div>
+          <div style="font-weight:700">Bench: <span id="bench-count">0</span>/2</div>
+          <div style="margin-left:auto">Remaining Budget: <strong id="remaining">60.0M</strong></div>
+        </div>
+
+        <div style="margin-top:12px;display:grid;grid-template-columns:1fr 350px;gap:12px">
+          <div>
+            <div class="card" style="padding:10px;margin-bottom:10px">
+              <strong>Available players</strong>
+              <div class="muted">Click Add to pick a player. After picking, click player on pitch to set Captain / Vice-Captain or remove.</div>
+            </div>
+            <div class="players-list card" id="available-players" style="max-height:420px;overflow:auto">
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <h3 style="margin:0">Pitch</h3>
+              <div style="margin-top:8px;font-size:13px;opacity:0.9">Selected starters will appear here. Click to open actions (Captain/VC/Remove).</div>
+              <div class="pitch" id="pitch" style="margin-top:10px">
+              </div>
+
+              <div class="bottom">
+                <button class="btn" id="save-squad">Save Squad</button>
+                <button class="btn btn-outline" id="reset-squad">Reset</button>
+                <div style="margin-left:auto" class="stats">Total Points: <strong id="total-points">0</strong></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:12px">
+              <h3 style="margin:0">Bench</h3>
+              <div id="bench-area" style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <h3 style="margin:0">Player pool</h3>
+          <div id="pool-summary" style="margin-top:8px;font-size:13px;opacity:0.9">Players available: <span id="pool-count">0</span></div>
+        </div>
+      </div>
+
+      <div id="page-leagues" style="display:none">
+        <h2>Leagues</h2>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+          <input id="league-name" placeholder="League name" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff">
+          <button class="btn" id="create-league">Create League</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+          <input id="join-code" placeholder="Join code" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff">
+          <button class="btn" id="join-league">Join League</button>
+        </div>
+        <div id="my-leagues" class="card"></div>
+      </div>
+
+      <div id="page-transfers" style="display:none">
+        <h2>Transfers</h2>
+        <div class="muted" style="margin-bottom:8px">Remove players from your squad to free budget, then add replacements. Transfers are synced to the backend when you save.</div>
+        <div id="transfer-area" class="card"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Firebase SDKs (v9 modular) - optional -->
+<script type="module">
+  // Paste your Firebase config here to enable server sync (Auth + Firestore). If you don't need it, you can leave firebaseConfig null.
+  const firebaseConfig = null; // e.g. { apiKey: "...", authDomain: "...", projectId: "..." }
+
+  // If firebaseConfig is provided, we'll initialize the SDKs; otherwise the app runs locally only.
+  let firebaseEnabled = false;
+  let auth = null, db = null, onAuthStateChanged = null;
+  if(firebaseConfig){
+    firebaseEnabled = true;
+    import('https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js').then(({initializeApp})=>{
+      const app = initializeApp(firebaseConfig);
+      return Promise.all([
+        import('https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js')
+      ]).then(([authMod, dbMod])=>{
+        auth = authMod.getAuth(app);
+        onAuthStateChanged = authMod.onAuthStateChanged;
+        db = dbMod.getFirestore(app);
+        // set up auth listeners below once modules loaded
+        setupFirebaseAuthListeners();
+      });
+    });
+  }
+
+  // --- Embedded players data (converted from your Excel sheet) ---
+  const playersData = { "players": [
+    {"name":"Dawit mergia","price":7.5,"position":"MID"},
+    {"name":"Gedion wendemagegn","price":6.5,"position":"DEF"},
+    {"name":"Million seleshi","price":10.0,"position":"DEF"},
+    {"name":"Muse million","price":11.0,"position":"MID"},
+    {"name":"Gelan tadesse","price":10.0,"position":"DEF"},
+    {"name":"Tanegeta teshome","price":11.0,"position":"FWD"},
+    {"name":"Nathnael bekure","price":10.0,"position":"FWD"},
+    {"name":"Nathnael sisay","price":11.0,"position":"FWD"},
+    {"name":"Yishak kassahun","price":10.0,"position":"DEF"},
+    {"name":"Robsen teklu","price":10.0,"position":"FWD"},
+    {"name":"Semir yussuf","price":7.5,"position":"DEF"},
+    {"name":"Kirubel melesse","price":10.0,"position":"FWD"},
+    {"name":"Amanuel yared","price":6.5,"position":"DEF"},
+    {"name":"Alazar belachew","price":7.5,"position":"FWD"},
+    {"name":"kidus aychilum","price":11.0,"position":"FWD"},
+    {"name":"sibram seifu","price":10.0,"position":"FWD"},
+    {"name":"bereket habte","price":12.0,"position":"MID"},
+    {"name":"fiker shibiru","price":6.5,"position":"DEF"},
+    {"name":"Anti temesgen","price":5.0,"position":"DEF"},
+    {"name":"samuel gemechu","price":7.5,"position":"MID"},
+    {"name":"solomon tebekaw","price":7.5,"position":"DEF"},
+    {"name":"tebekaw#2","price":7.5,"position":"DEF"},
+    {"name":"musse wondimu","price":7.5,"position":"DEF"},
+    {"name":"bekam kassahun","price":7.5,"position":"MID"},
+    {"name":"dokimas zelalem","price":8.5,"position":"MID"},
+    {"name":"olifera keneni","price":5.5,"position":"DEF"},
+    {"name":"kAleab","price":6.5,"position":"DEF"},
+    {"name":"tr.getachew","price":7.5,"position":"FWD"},
+    {"name":"elroi zelalem","price":5.5,"position":"DEF"},
+    {"name":"natae","price":5.0,"position":"DEF"},
+    {"name":"yam","price":6.5,"position":"DEF"},
+    {"name":"michael","price":5.0,"position":"DEF"},
+    {"name":"naif","price":6.5,"position":"DEF"},
+    {"name":"tesfaye asfaw","price":7.5,"position":"DEF"},
+    {"name":"yihenew sisay","price":5.5,"position":"DEF"},
+    {"name":"Abenezer","price":5.5,"position":"MID"}
+  ]};
+
+  // --- App state ---
+  const BUDGET = 60.0;
+  let currentUser = null; // firebase user if enabled
+  let selected = []; // {id, name, price, position, role}
+  let captainId = null;
+  let viceId = null;
+  let chips = {triple:false, bench:false, freehit:false, wildcard:false};
+
+  // --- Helpers ---
+  const $ = sel => document.querySelector(sel);
+  const fmt = v => (Math.round(v*10)/10).toFixed(1) + 'M';
+  const storageKey = () => currentUser ? ('sf_squad_'+currentUser.uid) : 'sf_squad_guest';
+
+  // --- Render players list with Add / Captain / VC buttons ---
+  function renderPlayers(){
+    const container = $('#available-players'); container.innerHTML = '';
+    playersData.players.forEach((p,i)=>{
+      const row = document.createElement('div'); row.className='player-row';
+      const left = document.createElement('div'); left.innerHTML = `<strong>${p.name}</strong> <small style='opacity:0.8'>${p.position} • ${fmt(p.price)}</small>`;
+      const right = document.createElement('div');
+      const addBtn = document.createElement('button'); addBtn.className='btn'; addBtn.textContent='Add'; addBtn.addEventListener('click', ()=>addPlayer(i));
+      const capBtn = document.createElement('button'); capBtn.className='btn btn-outline'; capBtn.textContent='C'; capBtn.title='Make captain'; capBtn.style.marginLeft='6px'; capBtn.addEventListener('click', ()=>makeTempCaptainFromPool(i));
+      const vcBtn = document.createElement('button'); vcBtn.className='btn btn-outline'; vcBtn.textContent='VC'; vcBtn.title='Make vice-captain'; vcBtn.style.marginLeft='6px'; vcBtn.addEventListener('click', ()=>makeTempViceFromPool(i));
+      right.appendChild(addBtn); right.appendChild(capBtn); right.appendChild(vcBtn);
+      row.appendChild(left); row.appendChild(right);
+      container.appendChild(row);
+    });
+    $('#pool-count').textContent = playersData.players.length;
+  }
+
+  function updateSummary(){
+    $('#selected-count').textContent = selected.length;
+    $('#starters-count').textContent = selected.filter(s=>s.role==='starter').length;
+    $('#bench-count').textContent = selected.filter(s=>s.role==='bench').length;
+    const used = selected.reduce((a,b)=>a+b.price,0);
+    $('#remaining').textContent = fmt(BUDGET - used);
+    $('#budget-remaining').textContent = `Budget: ${fmt(BUDGET - used)}`;
+  }
+
+  // allow selecting without signing in (local first)
+  function addPlayer(index){
+    const p = playersData.players[index];
+    if(selected.length>=8){ alert('You already picked 8 players'); return; }
+    const used = selected.reduce((a,b)=>a+b.price,0);
+    if(used + p.price > BUDGET){ alert('Not enough budget'); return; }
+    const role = selected.filter(s=>s.role==='starter').length < 6 ? 'starter' : 'bench';
+    const id = 'p_'+Date.now()+'_'+Math.floor(Math.random()*999);
+    selected.push({id,name:p.name,price:p.price,position:p.position,role});
+    saveLocal(); renderPitch(); updateSummary(); renderBench();
+  }
+
+  function removePlayer(id){
+    selected = selected.filter(s=>s.id!==id);
+    while(selected.filter(s=>s.role==='starter').length < 6 && selected.filter(s=>s.role==='bench').length>0){
+      const benchFirst = selected.find(s=>s.role==='bench'); benchFirst.role='starter';
+    }
+    if(captainId && !selected.some(s=>s.id===captainId)) captainId=null;
+    if(viceId && !selected.some(s=>s.id===viceId)) viceId=null;
+    saveLocal(); renderPitch(); updateSummary(); renderBench();
+  }
+
+  function renderPitch(){
+    const pitch = $('#pitch'); pitch.innerHTML='';
+    const starters = selected.filter(s=>s.role==='starter');
+    const positions = [ {top:60,left:40},{top:140,left:10},{top:140,left:70},{top:220,left:25},{top:220,left:55},{top:300,left:40} ];
+    starters.forEach((p,i)=>{
+      const el = document.createElement('div'); el.className='player-dot';
+      el.style.top = positions[i]?.top+'px'; el.style.left = positions[i]?.left+'%';
+      el.innerHTML = `<div style="font-size:12px">${p.name.split(' ')[0]}</div><div class="pos">${p.position}</div>`;
+      el.addEventListener('click', ()=>openPlayerActions(p));
+      if(captainId===p.id){ const b=document.createElement('div'); b.className='badge c'; b.textContent='C'; el.appendChild(b);} 
+      if(viceId===p.id){ const b=document.createElement('div'); b.className='badge v'; b.textContent='V'; el.appendChild(b);} 
+      pitch.appendChild(el);
+    });
+  }
+
+  function renderBench(){
+    const area = $('#bench-area'); area.innerHTML='';
+    const bench = selected.filter(s=>s.role==='bench');
+    bench.forEach(p=>{
+      const d = document.createElement('div'); d.style.textAlign='center'; d.style.width='90px'; d.style.marginBottom='6px';
+      d.innerHTML = `<div style="width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid var(--gold);margin-bottom:6px">${p.name.split(' ')[0]}</div><div style="font-size:12px">${fmt(p.price)}</div><div style="margin-top:6px"><button class='btn' data-prom='${p.id}'>Promote</button> <button class='btn btn-outline' data-rem='${p.id}'>Remove</button></div>`;
+      area.appendChild(d);
+    });
+    area.querySelectorAll('[data-prom]').forEach(b=>b.addEventListener('click', e=>promote(e.currentTarget.dataset.prom)));
+    area.querySelectorAll('[data-rem]').forEach(b=>b.addEventListener('click', e=>removePlayer(e.currentTarget.dataset.rem)));
+  }
+
+  function promote(id){
+    const p = selected.find(s=>s.id==id);
+    if(!p) return;
+    if(selected.filter(s=>s.role==='starter').length>=6){ alert('Starters full'); return; }
+    p.role='starter'; saveLocal(); renderPitch(); updateSummary(); renderBench();
+  }
+
+  function openPlayerActions(p){
+    const action = prompt(`${p.name}
+Price: ${fmt(p.price)}
+Type: captain / vc / remove / bench`);
+    if(!action) return;
+    const cmd = action.toLowerCase().trim();
+    if(cmd==='captain') setCaptain(p.id);
+    else if(cmd==='vc' || cmd==='vice') setVice(p.id);
+    else if(cmd==='remove') removePlayer(p.id);
+    else if(cmd==='bench') { p.role='bench'; saveLocal(); renderPitch(); renderBench(); updateSummary(); }
+  }
+
+  function setCaptain(id){ if(!selected.some(s=>s.id===id)){ alert('Pick the player first'); return; } captainId=id; if(viceId===id) viceId=null; saveLocal(); renderPitch(); }
+  function setVice(id){ if(!selected.some(s=>s.id===id)){ alert('Pick the player first'); return; } viceId=id; if(captainId===id) captainId=null; saveLocal(); renderPitch(); }
+
+  // convenience: make captain/vice from pool (will add player first if not selected)
+  function makeTempCaptainFromPool(index){ const p = playersData.players[index]; let existing = selected.find(s=>s.name===p.name); if(!existing){ addPlayer(index); existing = selected.find(s=>s.name===p.name); } setCaptain(existing.id); }
+  function makeTempViceFromPool(index){ const p = playersData.players[index]; let existing = selected.find(s=>s.name===p.name); if(!existing){ addPlayer(index); existing = selected.find(s=>s.name===p.name); } setVice(existing.id); }
+
+  // --- Local save/load ---
+  function saveLocal(){ try{ localStorage.setItem(storageKey(), JSON.stringify({selected,captainId,viceId,chips})); }catch(e){ console.warn('local save failed',e);} }
+  function loadLocal(){ try{ const raw = localStorage.getItem(storageKey()); if(raw){ const obj = JSON.parse(raw); selected = obj.selected||[]; captainId = obj.captainId||null; viceId = obj.viceId||null; chips = obj.chips||chips; } }catch(e){ console.warn('local load failed',e);} }
+
+  // --- Firebase helpers (only used if firebaseConfig provided) ---
+  async function setupFirebaseAuthListeners(){
+    if(!onAuthStateChanged) return;
+    const authMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js');
+    const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js');
+    onAuthStateChanged(auth, async user=>{
+      if(user){ currentUser = user; $('#user-email').textContent = user.email || user.uid; // merge guest local into user
+        const guestRaw = localStorage.getItem('sf_squad_guest'); if(guestRaw){ const guestObj = JSON.parse(guestRaw); // if user has no saved squad, adopt guest
+          const userDoc = await getDocIfExists(firestoreMod, user.uid);
+          if(!userDoc){ selected = guestObj.selected||selected; captainId=guestObj.captainId||captainId; viceId=guestObj.viceId||viceId; chips=guestObj.chips||chips; await saveSquadToFirestore(); localStorage.removeItem('sf_squad_guest'); }
+        }
+        loadLocal(); renderPlayers(); renderPitch(); renderBench(); updateSummary(); loadMyLeagues();
+      } else { currentUser=null; $('#user-email').textContent='Not logged in'; selected=[]; captainId=null; viceId=null; renderPitch(); renderBench(); updateSummary(); }
+    });
+
+    // wire signup/login buttons
+    $('#signup-btn').addEventListener('click', async ()=>{
+      const email = $('#email-input').value.trim(); const pass = $('#password-input').value;
+      if(!email || !pass || pass.length<6) return alert('Enter valid email and password (min 6)');
+      try{ const authMod2 = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js'); await authMod2.createUserWithEmailAndPassword(auth,email,pass); alert('Signed up'); }catch(err){ alert('Error: '+err.message); }
+    });
+
+    $('#login-btn').addEventListener('click', async ()=>{
+      const email = $('#email-input').value.trim(); const pass = $('#password-input').value;
+      if(!email || !pass) return alert('Enter email and password');
+      try{ const authMod2 = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js'); await authMod2.signInWithEmailAndPassword(auth,email,pass); alert('Signed in'); }catch(err){ alert('Error: '+err.message); }
+    });
+  }
+
+  async function getDocIfExists(firestoreMod, uid){ try{ const dref = firestoreMod.doc(db,'squads',uid); const snap = await firestoreMod.getDoc(dref); return snap.exists()?snap.data():null;}catch(e){console.warn(e);return null} }
+
+  async function saveSquadToFirestore(){ if(!firebaseEnabled || !currentUser) return alert('Sign in first to save to server');
+    try{
+      const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js');
+      const dref = firestoreMod.doc(db,'squads',currentUser.uid);
+      await firestoreMod.setDoc(dref,{uid:currentUser.uid,email:currentUser.email,selected,captainId,viceId,chips,updated:Date.now()});
+      alert('Saved to server');
+    }catch(e){ console.error(e); alert('Save failed: '+e.message); }
+  }
+
+  // --- League functions (require firebase) ---
+  async function createLeague(){ if(!firebaseEnabled || !currentUser) return alert('Sign in first');
+    try{ const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js'); const code = 'L'+Math.random().toString(36).slice(2,8).toUpperCase(); const name = $('#league-name').value.trim(); if(!name) return alert('Enter a league name');
+      await firestoreMod.addDoc(firestoreMod.collection(db,'leagues'),{name,code,createdBy:currentUser.uid,createdAt:Date.now(),members:[currentUser.uid]}); alert('League created: '+code); loadMyLeagues(); }catch(e){console.error(e);alert('Create league failed');}
+  }
+  async function joinLeague(){ if(!firebaseEnabled || !currentUser) return alert('Sign in first');
+    try{ const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js'); const code = $('#join-code').value.trim().toUpperCase(); if(!code) return alert('Enter code'); const q = firestoreMod.query(firestoreMod.collection(db,'leagues'), firestoreMod.where('code','==',code)); const snaps = await firestoreMod.getDocs(q); if(snaps.empty) return alert('League not found'); const leagueDoc = snaps.docs[0]; await firestoreMod.updateDoc(leagueDoc.ref,{members: firestoreMod.arrayUnion(currentUser.uid)}); alert('Joined league'); loadMyLeagues(); }catch(e){console.error(e);alert('Join failed');}
+  }
+  async function loadMyLeagues(){ if(!firebaseEnabled || !currentUser) return; try{ const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js'); const q = firestoreMod.query(firestoreMod.collection(db,'leagues'), firestoreMod.where('members','array-contains', currentUser.uid)); const snaps = await firestoreMod.getDocs(q); const container = $('#my-leagues'); container.innerHTML=''; snaps.forEach(docu=>{ const data = docu.data(); const d = document.createElement('div'); d.className='player-row'; d.innerHTML = `<div><strong>${data.name}</strong><div style="font-size:12px;opacity:0.8">Code: ${data.code}</div></div><div><button class='btn' data-id='${docu.id}'>View</button></div>`; container.appendChild(d); }); container.querySelectorAll('.btn').forEach(b=>b.addEventListener('click', async e=>{ viewLeague(e.currentTarget.dataset.id); })); }catch(e){console.error(e);} }
+
+  async function viewLeague(leagueId){ if(!firebaseEnabled) return alert('Enable Firebase to view leagues'); try{ const firestoreMod = await import('https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js'); const leagueDoc = await firestoreMod.getDoc(firestoreMod.doc(db,'leagues',leagueId)); if(!leagueDoc.exists()) return alert('Not found'); const data = leagueDoc.data(); const members = data.members||[]; const container = document.createElement('div'); container.className='card'; container.innerHTML = `<h3>${data.name} — Leaderboard</h3>`; const list = document.createElement('div'); for(const uid of members){ const s = await firestoreMod.getDoc(firestoreMod.doc(db,'squads',uid)); const userData = s.exists() ? s.data() : {selected:[],captainId:null}; const points = computePoints(userData); const userInfo = (userData.email) || uid; const row = document.createElement('div'); row.className='player-row'; row.innerHTML = `<div>${userInfo}</div><div><strong>${points} pts</strong></div>`; list.appendChild(row); } container.appendChild(list); const modal = document.createElement('div'); modal.style.position='fixed'; modal.style.left='50%'; modal.style.top='50%'; modal.style.transform='translate(-50%,-50%)'; modal.style.zIndex=9999; modal.style.width='80%'; modal.style.maxHeight='80%'; modal.style.overflow='auto'; modal.style.padding='12px'; modal.style.borderRadius='10px'; modal.style.background='rgba(0,0,0,0.9)'; modal.appendChild(container); const close = document.createElement('button'); close.textContent='Close'; close.className='btn'; close.style.marginTop='8px'; close.addEventListener('click', ()=>document.body.removeChild(modal)); modal.appendChild(close); document.body.appendChild(modal); }catch(e){console.error(e);} }
+
+  function computePoints(userData){ if(!userData) return 0; if(userData.totalPoints) return userData.totalPoints; const pts = (userData.selected || []).reduce((a,b)=>a + Math.round(b.price),0); return pts; }
+
+  // --- Transfers page ---
+  function renderTransfersPage(){ const container = $('#transfer-area'); container.innerHTML=''; if(selected.length===0){ container.innerHTML='<div>No players selected yet. Use Add from player pool.</div>'; return; } selected.forEach(p=>{ const div = document.createElement('div'); div.className='player-row'; div.innerHTML = `<div>${p.name} • ${p.position} • ${fmt(p.price)}</div><div><button class='btn' data-rem='${p.id}'>Remove</button></div>`; container.appendChild(div); }); container.querySelectorAll('[data-rem]').forEach(b=>b.addEventListener('click', e=>{ removePlayer(e.currentTarget.dataset.rem); if(firebaseEnabled && currentUser) saveSquadToFirestore(); })); const pool = document.createElement('div'); pool.style.marginTop='12px'; pool.innerHTML='<strong>Add player</strong>'; playersData.players.forEach((p,i)=>{ const b = document.createElement('div'); b.className='player-row'; b.innerHTML = `<div>${p.name} • ${p.position} • ${fmt(p.price)}</div><div><button class='btn' data-add='${i}'>Add</button></div>`; pool.appendChild(b); }); container.appendChild(pool); container.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click', e=>{ addPlayer(Number(e.currentTarget.dataset.add)); if(firebaseEnabled && currentUser) saveSquadToFirestore(); })); }
+
+  // --- UI nav ---
+  $('#nav-leagues').addEventListener('click', ()=>{ showPage('page-leagues'); loadMyLeagues(); });
+  $('#nav-transfers').addEventListener('click', ()=>{ showPage('page-transfers'); renderTransfersPage(); });
+  function showPage(id){ document.querySelectorAll('main > div').forEach(d=>d.style.display='none'); document.getElementById(id).style.display='block'; }
+  showPage('page-myteam');
+
+  // chips UI
+  ['triple','bench','freehit','wildcard'].forEach(k=>{ document.getElementById('chip-'+k).addEventListener('click', ()=>{ chips[k]=!chips[k]; document.getElementById('chip-'+k).classList.toggle('used', chips[k]); saveLocal(); }); });
+
+  // Save locally (also available offline)
+  $('#save-squad').addEventListener('click', async ()=>{ if(firebaseEnabled && currentUser) await saveSquadToFirestore(); else { saveLocal(); alert('Saved locally (guest)'); } });
+  $('#reset-squad').addEventListener('click', ()=>{ if(confirm('Reset your squad?')){ selected=[]; captainId=null; viceId=null; saveLocal(); renderPitch(); renderBench(); updateSummary(); } });
+
+  // initial render
+  renderPlayers(); loadLocal(); renderPitch(); renderBench(); updateSummary();
+
+</script>
+
+</body>
+</html>

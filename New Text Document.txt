@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Fantasy</title>
+<style>
+  body { font-family: sans-serif; background:#121212; color:#fff; margin:0; padding:0; }
+  main > div { display:none; padding:12px; }
+  .player-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #444; }
+  .btn { cursor:pointer; padding:4px 8px; background:#444; border:none; color:#fff; border-radius:4px; }
+  #admin-upload-container { position:fixed; top:10px; right:10px; z-index:9999; background:#222; color:#fff; padding:10px; border-radius:8px; }
+  #fixtures-list div { padding:4px 0; }
+</style>
+</head>
+<body>
+
+<div id="admin-upload-container">
+  <label for="admin-upload" style="cursor:pointer;">?? Upload Gameweek JSON</label>
+  <input type="file" id="admin-upload" accept=".json" style="display:none;">
+</div>
+
+<header style="padding:12px; background:#222;"> 
+  <button class="btn" id="nav-myteam">My Team</button>
+  <button class="btn" id="nav-transfers">Transfers</button>
+  <button class="btn" id="nav-leagues">Leagues</button>
+  <button class="btn" id="nav-fixtures">Fixtures</button>
+</header>
+
+<main>
+  <div id="page-myteam">My Team Page</div>
+  <div id="page-transfers">Transfers Page</div>
+  <div id="page-leagues">Leagues Page</div>
+  <div id="page-fixtures">
+    <h3>Fixtures</h3>
+    <div id="fixtures-list"></div>
+  </div>
+</main>
+
+<script>
+// --- Fixtures ---
+const fixtures = [
+  { "day": "Monday", "time": "16:00 - 18:00" },
+  { "day": "Wednesday", "time": "16:00 - 18:00" },
+  { "day": "Saturday", "time": "09:00 - 12:00" }
+];
+
+function renderFixtures() {
+  const container = document.getElementById('fixtures-list');
+  container.innerHTML = '';
+  fixtures.forEach((f, i) => {
+    container.innerHTML += `<div>Gameweek ${i+1} - ${f.day} • ${f.time}</div>`;
+  });
+}
+
+// --- Navigation ---
+function showPage(id){ document.querySelectorAll('main > div').forEach(d=>d.style.display='none'); document.getElementById(id).style.display='block'; }
+document.getElementById('nav-myteam').addEventListener('click', ()=>showPage('page-myteam'));
+document.getElementById('nav-transfers').addEventListener('click', ()=>showPage('page-transfers'));
+document.getElementById('nav-leagues').addEventListener('click', ()=>showPage('page-leagues'));
+document.getElementById('nav-fixtures').addEventListener('click', ()=>{ showPage('page-fixtures'); renderFixtures(); });
+showPage('page-myteam');
+
+// --- Dummy data for players ---
+let selected = [
+  {id:1,name:"John",position:"Midfielder",price:10},
+  {id:2,name:"Alex",position:"Forward",price:12},
+  {id:3,name:"Mark",position:"Defender",price:8}
+];
+let captainId = 1;
+let viceId = 2;
+
+// --- Local Storage ---
+function loadAllSquads() { return JSON.parse(localStorage.getItem('sf_squad_all') || '{}'); }
+function saveAllSquads(data) { localStorage.setItem('sf_squad_all', JSON.stringify(data)); }
+
+// --- Render Pitch / Bench ---
+function renderPitch(){ /* placeholder */ console.log('Render Pitch Updated'); }
+function renderBench(){ /* placeholder */ console.log('Render Bench Updated'); }
+function updateSummary(){ /* placeholder */ console.log('Summary Updated'); }
+
+// --- Admin Upload JSON ---
+let gameweekCount = 0;
+document.getElementById('admin-upload').addEventListener('change', async function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const text = await file.text();
+  let data;
+  try { data = JSON.parse(text); } catch(err){ return alert('Invalid JSON: '+err.message); }
+  if(!Array.isArray(data)) return alert('JSON must be an array');
+
+  // Increment Gameweek
+  gameweekCount++;
+  const allSquads = loadAllSquads();
+
+  for(const playerStat of data){
+    for(const uid in allSquads){
+      const squad = allSquads[uid];
+      squad.selected.forEach(p=>{
+        if(p.name === playerStat.name){
+          let pts = (playerStat.goals||0)*5 + (playerStat.assists||0)*3 + (playerStat.yellow||0)*-1 + (playerStat.red||0)*-3;
+          if(squad.captainId === p.id) pts *= 2;
+          else if(squad.viceId === p.id) pts *= 1; // optional captain replacement logic
+          p.points = pts;
+          p.gameweek = gameweekCount;
+        }
+      });
+      squad.totalPoints = squad.selected.reduce((a,b)=>a+(b.points||0),0);
+      allSquads[uid] = squad;
+    }
+  }
+
+  saveAllSquads(allSquads);
+  alert('Gameweek '+gameweekCount+' points updated!');
+  renderPitch(); renderBench(); updateSummary();
+});
+
+// --- Initial ---
+renderFixtures();
